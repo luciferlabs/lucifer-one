@@ -1,14 +1,12 @@
-
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const LuciferOneApp());
-}
+void main() => runApp(const LuciferOneApp());
 
 const ink = Color(0xFF292820);
 const muted = Color(0xFF817E73);
 const cream = Color(0xFFF8F7F2);
 const gold = Color(0xFFB18B55);
+const line = Color(0xFFECEAE3);
 
 class LuciferOneApp extends StatelessWidget {
   const LuciferOneApp({super.key});
@@ -53,6 +51,10 @@ class _LuciferHomeState extends State<LuciferHome> {
     Icons.auto_stories_outlined,
   ];
 
+  void navigate(int index) {
+    setState(() => selectedIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.of(context).size.width >= 750;
@@ -64,9 +66,7 @@ class _LuciferHomeState extends State<LuciferHome> {
             NavigationRail(
               backgroundColor: Colors.white,
               selectedIndex: selectedIndex,
-              onDestinationSelected: (i) {
-                setState(() => selectedIndex = i);
-              },
+              onDestinationSelected: navigate,
               labelType: NavigationRailLabelType.all,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -88,7 +88,9 @@ class _LuciferHomeState extends State<LuciferHome> {
                 Expanded(
                   child: selectedIndex == 0
                       ? _homeContent()
-                      : _sectionContent(sections[selectedIndex]),
+                      : selectedIndex == 1
+                          ? const TalkScreen()
+                          : _sectionContent(sections[selectedIndex]),
                 ),
               ],
             ),
@@ -98,10 +100,8 @@ class _LuciferHomeState extends State<LuciferHome> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: selectedIndex > 4 ? 0 : selectedIndex,
-              onDestinationSelected: (i) {
-                setState(() => selectedIndex = i);
-              },
+              selectedIndex: selectedIndex < 5 ? selectedIndex : 0,
+              onDestinationSelected: navigate,
               destinations: List.generate(
                 5,
                 (i) => NavigationDestination(
@@ -119,9 +119,7 @@ class _LuciferHomeState extends State<LuciferHome> {
       padding: const EdgeInsets.symmetric(horizontal: 32),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFECEAE3)),
-        ),
+        border: Border(bottom: BorderSide(color: line)),
       ),
       child: Row(
         children: [
@@ -157,10 +155,8 @@ class _LuciferHomeState extends State<LuciferHome> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 18),
-              const Text(
-                'A little more clarity. Every day.',
-                style: TextStyle(color: muted, fontSize: 15),
-              ),
+              const Text('A little more clarity. Every day.',
+                  style: TextStyle(color: muted, fontSize: 15)),
               const SizedBox(height: 8),
               const Text(
                 'Welcome to Lucifer One.',
@@ -181,24 +177,20 @@ class _LuciferHomeState extends State<LuciferHome> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'MY AI KNOWS ME.',
-                      style: TextStyle(
-                        color: gold,
-                        fontSize: 12,
-                        letterSpacing: 3,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const Text('MY AI KNOWS ME.',
+                        style: TextStyle(
+                          color: gold,
+                          fontSize: 12,
+                          letterSpacing: 3,
+                          fontWeight: FontWeight.bold,
+                        )),
                     const SizedBox(height: 14),
-                    const Text(
-                      'An Intelligence for Life.',
-                      style: TextStyle(
-                        color: ink,
-                        fontSize: 29,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    const Text('An Intelligence for Life.',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 29,
+                          fontWeight: FontWeight.w600,
+                        )),
                     const SizedBox(height: 10),
                     const Text(
                       'A space to think, learn, reflect and move forward.',
@@ -206,31 +198,26 @@ class _LuciferHomeState extends State<LuciferHome> {
                     ),
                     const SizedBox(height: 22),
                     FilledButton.icon(
-                      onPressed: () {
-                        setState(() => selectedIndex = 1);
-                      },
+                      onPressed: () => navigate(1),
                       icon: const Icon(Icons.chat_outlined),
                       label: const Text('Start a conversation'),
                       style: FilledButton.styleFrom(
                         backgroundColor: ink,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 22, vertical: 16,
-                        ),
+                            horizontal: 22, vertical: 16),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 34),
-              const Text(
-                'Your spaces',
-                style: TextStyle(
-                  color: ink,
-                  fontSize: 21,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              const Text('Your spaces',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 21,
+                    fontWeight: FontWeight.w600,
+                  )),
               const SizedBox(height: 16),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -266,11 +253,12 @@ class _LuciferHomeState extends State<LuciferHome> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFECEAE3)),
+                  border: Border.all(color: line),
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.auto_awesome_outlined, color: gold, size: 27),
+                    Icon(Icons.auto_awesome_outlined,
+                        color: gold, size: 27),
                     SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -278,7 +266,8 @@ class _LuciferHomeState extends State<LuciferHome> {
                         children: [
                           Text('Your journey starts here',
                               style: TextStyle(
-                                  color: ink, fontWeight: FontWeight.w600)),
+                                  color: ink,
+                                  fontWeight: FontWeight.w600)),
                           SizedBox(height: 5),
                           Text(
                             'A personal intelligence, shaped around what matters to you.',
@@ -301,13 +290,13 @@ class _LuciferHomeState extends State<LuciferHome> {
       String title, String subtitle, IconData icon, int index) {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => setState(() => selectedIndex = index),
+      onTap: () => navigate(index),
       child: Container(
         padding: const EdgeInsets.all(17),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFECEAE3)),
+          border: Border.all(color: line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,9 +304,8 @@ class _LuciferHomeState extends State<LuciferHome> {
           children: [
             Icon(icon, color: gold, size: 25),
             const SizedBox(height: 10),
-            Text(title,
-                style: const TextStyle(
-                    color: ink, fontWeight: FontWeight.w600, fontSize: 15)),
+            Text(title, style: const TextStyle(
+                color: ink, fontWeight: FontWeight.w600, fontSize: 15)),
             const SizedBox(height: 4),
             Text(subtitle,
                 maxLines: 1,
@@ -336,17 +324,14 @@ class _LuciferHomeState extends State<LuciferHome> {
         children: [
           Icon(icons[selectedIndex], color: gold, size: 48),
           const SizedBox(height: 18),
-          Text(section,
-              style: const TextStyle(
-                  color: ink, fontSize: 28, fontWeight: FontWeight.w600)),
+          Text(section, style: const TextStyle(
+              color: ink, fontSize: 28, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          const Text(
-            'This space is being prepared.',
-            style: TextStyle(color: muted, fontSize: 15),
-          ),
+          const Text('This space is being prepared.',
+              style: TextStyle(color: muted, fontSize: 15)),
           const SizedBox(height: 20),
           OutlinedButton(
-            onPressed: () => setState(() => selectedIndex = 0),
+            onPressed: () => navigate(0),
             child: const Text('Back to Home'),
           ),
         ],
@@ -355,3 +340,216 @@ class _LuciferHomeState extends State<LuciferHome> {
   }
 }
 
+class TalkScreen extends StatefulWidget {
+  const TalkScreen({super.key});
+
+  @override
+  State<TalkScreen> createState() => _TalkScreenState();
+}
+
+class _TalkScreenState extends State<TalkScreen> {
+  final TextEditingController controller = TextEditingController();
+  final ScrollController scrollController = ScrollController();
+
+  final List<Map<String, String>> messages = [];
+
+  void sendMessage() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() {
+      messages.add({'role': 'user', 'text': text});
+      controller.clear();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (scrollController.hasClients) {
+        scrollController.animateTo(
+          scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: messages.isEmpty
+              ? _welcome()
+              : ListView.builder(
+                  controller: scrollController,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 24, vertical: 28),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final message = messages[index];
+                    return _messageBubble(
+                      message['text']!,
+                      message['role'] == 'user',
+                    );
+                  },
+                ),
+        ),
+        _composer(),
+      ],
+    );
+  }
+
+  Widget _welcome() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 650),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                height: 66,
+                width: 66,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0E9DC),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: const Icon(Icons.brightness_5_outlined,
+                    color: gold, size: 34),
+              ),
+              const SizedBox(height: 25),
+              const Text(
+                'A conversation begins here.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 27,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Ask a question, explore an idea, share a thought or simply talk.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted, fontSize: 15, height: 1.6),
+              ),
+              const SizedBox(height: 30),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  _suggestion('Help me think clearly'),
+                  _suggestion('Teach me something new'),
+                  _suggestion('Help me plan my day'),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _suggestion(String text) {
+    return ActionChip(
+      label: Text(text),
+      backgroundColor: Colors.white,
+      side: const BorderSide(color: line),
+      labelStyle: const TextStyle(color: ink, fontSize: 12),
+      onPressed: () {
+        controller.text = text;
+        sendMessage();
+      },
+    );
+  }
+
+  Widget _messageBubble(String text, bool isUser) {
+    return Align(
+      alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 600),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: isUser ? const Color(0xFFEDE5D7) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: line),
+        ),
+        child: Text(text,
+            style: const TextStyle(
+                color: ink, fontSize: 15, height: 1.5)),
+      ),
+    );
+  }
+
+  Widget _composer() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: line)),
+      ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 850),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      onSubmitted: (_) => sendMessage(),
+                      decoration: InputDecoration(
+                        hintText: 'Write something to Lucifer One...',
+                        hintStyle: const TextStyle(color: muted),
+                        filled: true,
+                        fillColor: cream,
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 20, vertical: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(18),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton.filled(
+                    onPressed: sendMessage,
+                    icon: const Icon(Icons.arrow_upward),
+                    style: IconButton.styleFrom(
+                      backgroundColor: ink,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(52, 52),
+                    ),
+                    tooltip: 'Send message',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              const Text(
+                'Local prototype · AI connection not yet enabled',
+                style: TextStyle(color: muted, fontSize: 11),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
