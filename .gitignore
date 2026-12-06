@@ -46,3 +46,19 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Lucifer Labs security exclusions
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+key.properties
+credentials.json
+secrets.json
+secrets.yaml
+secrets.yml
+.DS_Store
