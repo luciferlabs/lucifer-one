@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/database/app_database.dart';
 import 'core/database/conversation_repository.dart';
+import 'core/intelligence/ai_contracts.dart';
+import 'core/intelligence/intelligence_gateway.dart';
+import 'core/intelligence/providers/mock_ai_provider.dart';
 import 'features/talk/widgets/conversation_history_panel.dart';
 
 Future<void> main() async {
@@ -9,8 +12,9 @@ Future<void> main() async {
 
   final database = AppDatabase();
   final repository = ConversationRepository(database);
+  final gateway = LuciferIntelligenceGateway(provider: MockAiProvider());
 
-  runApp(LuciferOneApp(repository: repository));
+  runApp(LuciferOneApp(repository: repository, gateway: gateway));
 }
 
 const ink = Color(0xFF292820);
@@ -20,9 +24,14 @@ const gold = Color(0xFFB18B55);
 const line = Color(0xFFECEAE3);
 
 class LuciferOneApp extends StatelessWidget {
-  const LuciferOneApp({super.key, required this.repository});
+  const LuciferOneApp({
+    super.key,
+    required this.repository,
+    required this.gateway,
+  });
 
   final ConversationRepository repository;
+  final LuciferIntelligenceGateway gateway;
 
   @override
   Widget build(BuildContext context) {
@@ -35,15 +44,20 @@ class LuciferOneApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: gold),
         fontFamily: 'Arial',
       ),
-      home: LuciferHome(repository: repository),
+      home: LuciferHome(repository: repository, gateway: gateway),
     );
   }
 }
 
 class LuciferHome extends StatefulWidget {
-  const LuciferHome({super.key, required this.repository});
+  const LuciferHome({
+    super.key,
+    required this.repository,
+    required this.gateway,
+  });
 
   final ConversationRepository repository;
+  final LuciferIntelligenceGateway gateway;
 
   @override
   State<LuciferHome> createState() => _LuciferHomeState();
@@ -109,7 +123,10 @@ class _LuciferHomeState extends State<LuciferHome> {
                   child: selectedIndex == 0
                       ? _homeContent()
                       : selectedIndex == 1
-                      ? TalkScreen(repository: widget.repository)
+                      ? TalkScreen(
+                          repository: widget.repository,
+                          gateway: widget.gateway,
+                        )
                       : _sectionContent(sections[selectedIndex]),
                 ),
               ],
@@ -412,9 +429,14 @@ class _LuciferHomeState extends State<LuciferHome> {
 }
 
 class TalkScreen extends StatefulWidget {
-  const TalkScreen({super.key, required this.repository});
+  const TalkScreen({
+    super.key,
+    required this.repository,
+    required this.gateway,
+  });
 
   final ConversationRepository repository;
+  final LuciferIntelligenceGateway gateway;
 
   @override
   State<TalkScreen> createState() => _TalkScreenState();
@@ -515,15 +537,19 @@ class _TalkScreenState extends State<TalkScreen> {
     setState(() => _isSending = true);
 
     String? newlyCreatedConversationId;
+    late final String conversationId;
 
+    // First: save the user's message. It must survive provider failures.
     try {
-      var conversationId = _activeConversationId;
+      final existingId = _activeConversationId;
 
-      if (conversationId == null) {
+      if (existingId == null) {
         conversationId = await widget.repository.createConversation(
           title: _titleFromMessage(text),
         );
         newlyCreatedConversationId = conversationId;
+      } else {
+        conversationId = existingId;
       }
 
       await widget.repository.saveMessage(
@@ -531,18 +557,6 @@ class _TalkScreenState extends State<TalkScreen> {
         role: 'user',
         content: text,
       );
-
-      if (!mounted) return;
-
-      setState(() {
-        _activeConversationId = conversationId;
-        messages.add({'role': 'user', 'text': text});
-        _isSending = false;
-        _historyRefreshToken++;
-      });
-
-      controller.clear();
-      _scrollToBottom();
     } catch (_) {
       if (newlyCreatedConversationId != null) {
         try {
@@ -555,9 +569,87 @@ class _TalkScreenState extends State<TalkScreen> {
       }
 
       if (!mounted) return;
-
       setState(() => _isSending = false);
       _showMessage('Your message could not be saved. Please try again.');
+      return;
+    }
+
+    if (!mounted) return;
+
+    final assistantMessage = <String, String>{'role': 'assistant', 'text': ''};
+
+    setState(() {
+      _activeConversationId = conversationId;
+      messages.add({'role': 'user', 'text': text});
+      messages.add(assistantMessage);
+      _historyRefreshToken++;
+    });
+
+    controller.clear();
+    _scrollToBottom();
+
+    // Second: send the saved conversation context to the intelligence gateway.
+    try {
+      final savedMessages = await widget.repository.getMessages(conversationId);
+
+      final request = AiRequest(
+        messages: savedMessages
+            .map(
+              (message) =>
+                  AiMessage(role: message.role, content: message.content),
+            )
+            .toList(),
+      );
+
+      final response = StringBuffer();
+
+      await for (final chunk in widget.gateway.streamResponse(request)) {
+        response.write(chunk);
+
+        if (!mounted) return;
+
+        setState(() {
+          assistantMessage['text'] = response.toString();
+        });
+
+        _scrollToBottom();
+      }
+
+      final completedResponse = response.toString().trim();
+
+      if (completedResponse.isEmpty) {
+        throw const AiProviderException(
+          'The provider returned an empty response.',
+        );
+      }
+
+      // Third: persist the completed assistant response.
+      await widget.repository.saveMessage(
+        conversationId: conversationId,
+        role: 'assistant',
+        content: completedResponse,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        assistantMessage['text'] = completedResponse;
+        _isSending = false;
+        _historyRefreshToken++;
+      });
+
+      _scrollToBottom();
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        messages.remove(assistantMessage);
+        _isSending = false;
+      });
+
+      _showMessage(
+        'Your message is saved, but Lucifer could not complete a response. Please try again.',
+      );
     }
   }
 
@@ -848,8 +940,8 @@ class _TalkScreenState extends State<TalkScreen> {
               const SizedBox(height: 9),
               Text(
                 _isSending
-                    ? 'Saving your message...'
-                    : 'Saved locally · AI connection not yet enabled',
+                    ? 'Lucifer is thinking...'
+                    : 'Connected · Simulated intelligence',
                 style: const TextStyle(color: muted, fontSize: 11),
               ),
             ],
