@@ -1,6 +1,7 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
+from app.core.security import require_api_key
 from app.providers.mock import MockAIProvider
 from app.schemas import IntelligenceRequest
 
@@ -20,11 +21,14 @@ async def health_check() -> dict[str, str]:
     }
 
 
-
 provider = MockAIProvider()
 
 
-@app.post("/v1/intelligence/stream", tags=["Intelligence"])
+@app.post(
+    "/v1/intelligence/stream",
+    tags=["Intelligence"],
+    dependencies=[Depends(require_api_key)],
+)
 async def stream_intelligence(request: IntelligenceRequest) -> StreamingResponse:
     return StreamingResponse(
         provider.generate(request),
