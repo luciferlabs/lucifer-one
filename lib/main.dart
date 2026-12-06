@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/database/app_database.dart';
 import 'core/database/conversation_repository.dart';
+import 'features/talk/widgets/conversation_history_panel.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -428,6 +429,7 @@ class _TalkScreenState extends State<TalkScreen> {
   String? _activeConversationId;
   bool _isLoading = true;
   bool _isSending = false;
+  int _historyRefreshToken = 0;
 
   @override
   void initState() {
@@ -439,39 +441,70 @@ class _TalkScreenState extends State<TalkScreen> {
     try {
       final conversations = await widget.repository.getConversations();
 
-      if (conversations.isNotEmpty) {
-        final latest = conversations.first;
-        final savedMessages = await widget.repository.getMessages(latest.id);
+      if (!mounted) return;
 
-        if (!mounted) return;
-
-        setState(() {
-          _activeConversationId = latest.id;
-          messages.addAll(
-            savedMessages.map(
-              (message) => {'role': message.role, 'text': message.content},
-            ),
-          );
-          _isLoading = false;
-        });
-
-        _scrollToBottom();
+      if (conversations.isEmpty) {
+        setState(() => _isLoading = false);
         return;
       }
 
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
-    } catch (error) {
+      await _loadConversation(conversations.first.id);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showMessage('Could not load your saved conversations.');
+    }
+  }
+
+  Future<void> _loadConversation(String id) async {
+    if (_isSending) return;
+
+    setState(() {
+      _isLoading = true;
+      messages.clear();
+    });
+
+    try {
+      final savedMessages = await widget.repository.getMessages(id);
+
       if (!mounted) return;
 
+      setState(() {
+        _activeConversationId = id;
+        messages.addAll(
+          savedMessages.map(
+            (message) => {'role': message.role, 'text': message.content},
+          ),
+        );
+        _isLoading = false;
+      });
+
+      _scrollToBottom();
+    } catch (_) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not load your saved conversations.'),
-        ),
-      );
+      _showMessage('Could not open this conversation.');
     }
+  }
+
+  void _startNewConversation() {
+    if (_isSending || _isLoading) return;
+
+    setState(() {
+      _activeConversationId = null;
+      messages.clear();
+      controller.clear();
+    });
+  }
+
+  String _titleFromMessage(String text) {
+    final clean = text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.length <= 60) return clean;
+
+    final shortened = clean.substring(0, 60);
+    final lastSpace = shortened.lastIndexOf(' ');
+
+    return '${shortened.substring(0, lastSpace > 30 ? lastSpace : 60)}…';
   }
 
   Future<void> sendMessage() async {
@@ -481,10 +514,17 @@ class _TalkScreenState extends State<TalkScreen> {
 
     setState(() => _isSending = true);
 
+    String? newlyCreatedConversationId;
+
     try {
       var conversationId = _activeConversationId;
 
-      conversationId ??= await widget.repository.createConversation();
+      if (conversationId == null) {
+        conversationId = await widget.repository.createConversation(
+          title: _titleFromMessage(text),
+        );
+        newlyCreatedConversationId = conversationId;
+      }
 
       await widget.repository.saveMessage(
         conversationId: conversationId,
@@ -498,21 +538,68 @@ class _TalkScreenState extends State<TalkScreen> {
         _activeConversationId = conversationId;
         messages.add({'role': 'user', 'text': text});
         _isSending = false;
+        _historyRefreshToken++;
       });
 
       controller.clear();
       _scrollToBottom();
-    } catch (error) {
+    } catch (_) {
+      if (newlyCreatedConversationId != null) {
+        try {
+          await widget.repository.deleteConversation(
+            newlyCreatedConversationId,
+          );
+        } catch (_) {
+          // Preserve the original save error.
+        }
+      }
+
       if (!mounted) return;
 
       setState(() => _isSending = false);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Your message could not be saved. Please try again.'),
-        ),
-      );
+      _showMessage('Your message could not be saved. Please try again.');
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openMobileHistory() {
+    if (_isSending || _isLoading) return;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * 0.7,
+            child: ConversationHistoryPanel(
+              repository: widget.repository,
+              activeConversationId: _activeConversationId,
+              refreshToken: _historyRefreshToken,
+              onNewConversation: () {
+                Navigator.pop(sheetContext);
+                _startNewConversation();
+              },
+              onConversationRemoved: (id) {
+                Navigator.pop(sheetContext);
+                if (_activeConversationId == id) {
+                  _startNewConversation();
+                }
+              },
+              onSelectConversation: (id) {
+                Navigator.pop(sheetContext);
+                _loadConversation(id);
+              },
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _scrollToBottom() {
@@ -536,8 +623,39 @@ class _TalkScreenState extends State<TalkScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final wide = MediaQuery.of(context).size.width >= 900;
+
+    final conversationArea = Column(
       children: [
+        if (!wide)
+          Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(bottom: BorderSide(color: line)),
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Conversation history',
+                  onPressed: _openMobileHistory,
+                  icon: const Icon(Icons.menu, color: ink),
+                ),
+                const Expanded(
+                  child: Text(
+                    'Talk',
+                    style: TextStyle(color: ink, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'New conversation',
+                  onPressed: _startNewConversation,
+                  icon: const Icon(Icons.add, color: ink),
+                ),
+              ],
+            ),
+          ),
         Expanded(
           child: _isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -560,6 +678,26 @@ class _TalkScreenState extends State<TalkScreen> {
                 ),
         ),
         _composer(),
+      ],
+    );
+
+    if (!wide) return conversationArea;
+
+    return Row(
+      children: [
+        ConversationHistoryPanel(
+          repository: widget.repository,
+          activeConversationId: _activeConversationId,
+          refreshToken: _historyRefreshToken,
+          onNewConversation: _startNewConversation,
+          onConversationRemoved: (id) {
+            if (_activeConversationId == id) {
+              _startNewConversation();
+            }
+          },
+          onSelectConversation: _loadConversation,
+        ),
+        Expanded(child: conversationArea),
       ],
     );
   }
@@ -626,7 +764,7 @@ class _TalkScreenState extends State<TalkScreen> {
       backgroundColor: Colors.white,
       side: const BorderSide(color: line),
       labelStyle: const TextStyle(color: ink, fontSize: 12),
-      onPressed: _isSending
+      onPressed: _isSending || _isLoading
           ? null
           : () {
               controller.text = text;
