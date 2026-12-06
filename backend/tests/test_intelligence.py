@@ -76,3 +76,23 @@ def test_blank_message_is_rejected() -> None:
 def test_unsupported_role_is_rejected() -> None:
     with pytest.raises(ValidationError):
         ConversationMessage(role="developer", content="Invalid role")
+
+
+def test_request_rejects_excessive_total_content() -> None:
+    with pytest.raises(ValidationError, match="100,000 characters"):
+        IntelligenceRequest(
+            messages=[
+                ConversationMessage(role="user", content="a" * 20_000)
+                for _ in range(6)
+            ]
+        )
+
+
+def test_request_accepts_exact_total_content_limit() -> None:
+    request = IntelligenceRequest(
+        messages=[
+            ConversationMessage(role="user", content="a" * 20_000)
+            for _ in range(5)
+        ]
+    )
+    assert sum(len(message.content) for message in request.messages) == 100_000

@@ -29,4 +29,11 @@ class IntelligenceRequest(BaseModel):
     ) -> list[ConversationMessage]:
         if not any(message.role == "user" for message in messages):
             raise ValueError("At least one user message is required.")
+
+        total_characters = sum(len(message.content) for message in messages)
+        if total_characters > 100_000:
+            raise ValueError(
+                "Total conversation content cannot exceed 100,000 characters."
+            )
+
         return messages

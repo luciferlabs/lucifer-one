@@ -1,6 +1,8 @@
 from fastapi import Depends, FastAPI
 from fastapi.responses import StreamingResponse
 
+from app.core.request_limits import RequestBodyLimitMiddleware
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import require_api_key
 from app.providers.mock import MockAIProvider
 from app.schemas import IntelligenceRequest
@@ -10,6 +12,8 @@ app = FastAPI(
     description="The secure intelligence service powering Lucifer One.",
     version="0.1.0",
 )
+
+app.add_middleware(RequestBodyLimitMiddleware)
 
 
 @app.get("/health", tags=["System"])
@@ -27,7 +31,7 @@ provider = MockAIProvider()
 @app.post(
     "/v1/intelligence/stream",
     tags=["Intelligence"],
-    dependencies=[Depends(require_api_key)],
+    dependencies=[Depends(require_api_key), Depends(enforce_rate_limit)],
 )
 async def stream_intelligence(request: IntelligenceRequest) -> StreamingResponse:
     return StreamingResponse(

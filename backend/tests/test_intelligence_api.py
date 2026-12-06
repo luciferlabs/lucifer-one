@@ -3,6 +3,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings, get_settings
 from app.main import app
+from app.core.rate_limit import rate_limiter
 
 
 TEST_API_KEY = "lucifer-test-key-never-use-in-production"
@@ -16,6 +17,7 @@ def reset_settings_cache():
 
 
 async def make_client() -> AsyncClient:
+    await rate_limiter.reset()
     transport = ASGITransport(app=app)
     return AsyncClient(transport=transport, base_url="http://test")
 
@@ -121,3 +123,59 @@ async def test_stream_endpoint_rejects_missing_user_message(
         )
 
     assert response.status_code == 422
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_unauthenticated_requests_do_not_consume_rate_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LUCIFER_API_KEY", TEST_API_KEY)
+    monkeypatch.setenv("LUCIFER_RATE_LIMIT_REQUESTS_PER_WINDOW", "1")
+    monkeypatch.setenv("LUCIFER_RATE_LIMIT_WINDOW_SECONDS", "60")
+
+    async with await make_client() as client:
+        for _ in range(3):
+            response = await client.post(
+                "/v1/intelligence/stream",
+                headers={"Authorization": "Bearer incorrect-key"},
+                json={"messages": [{"role": "user", "content": "Hello"}]},
+            )
+            assert response.status_code == 401
+
+        valid_response = await client.post(
+            "/v1/intelligence/stream",
+            headers={"Authorization": f"Bearer {TEST_API_KEY}"},
+            json={"messages": [{"role": "user", "content": "Hello Lucifer"}]},
+        )
+
+    assert valid_response.status_code == 200
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("anyio_backend", ["asyncio"])
+async def test_authenticated_endpoint_enforces_rate_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LUCIFER_API_KEY", TEST_API_KEY)
+    monkeypatch.setenv("LUCIFER_RATE_LIMIT_REQUESTS_PER_WINDOW", "1")
+    monkeypatch.setenv("LUCIFER_RATE_LIMIT_WINDOW_SECONDS", "60")
+
+    async with await make_client() as client:
+        headers = {"Authorization": f"Bearer {TEST_API_KEY}"}
+        payload = {"messages": [{"role": "user", "content": "Hello Lucifer"}]}
+
+        first_response = await client.post(
+            "/v1/intelligence/stream",
+            headers=headers,
+            json=payload,
+        )
+        second_response = await client.post(
+            "/v1/intelligence/stream",
+            headers=headers,
+            json=payload,
+        )
+
+    assert first_response.status_code == 200
+    assert second_response.status_code == 429
+    assert second_response.headers.get("retry-after") is not None
