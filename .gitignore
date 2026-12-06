@@ -62,3 +62,8 @@ secrets.json
 secrets.yaml
 secrets.yml
 .DS_Store
+# Lucifer Intelligence Backend
+backend/.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
