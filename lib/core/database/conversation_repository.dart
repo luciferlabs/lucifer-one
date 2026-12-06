@@ -22,6 +22,12 @@ class ConversationRepository {
   }
 
   Future<String> createConversation({String title = 'New conversation'}) async {
+    final cleanTitle = title.trim();
+
+    if (cleanTitle.isEmpty || cleanTitle.length > 200) {
+      throw ArgumentError('Title must contain between 1 and 200 characters.');
+    }
+
     final now = DateTime.now().toUtc();
     final activity = _nextActivityMicros();
     final id = _uuid.v4();
@@ -31,7 +37,7 @@ class ConversationRepository {
         .insert(
           ConversationsCompanion.insert(
             id: id,
-            title: title,
+            title: cleanTitle,
             createdAt: now,
             updatedAt: now,
             activityAtMicros: Value(activity),
@@ -80,6 +86,23 @@ class ConversationRepository {
     final activity = _nextActivityMicros();
 
     await _database.transaction(() async {
+      final updated =
+          await (_database.update(_database.conversations)..where(
+                (table) =>
+                    table.id.equals(conversationId) &
+                    table.isArchived.equals(false),
+              ))
+              .write(
+                ConversationsCompanion(
+                  updatedAt: Value(now),
+                  activityAtMicros: Value(activity),
+                ),
+              );
+
+      if (updated != 1) {
+        throw StateError('Conversation does not exist or is archived.');
+      }
+
       await _database
           .into(_database.messages)
           .insert(
@@ -93,15 +116,6 @@ class ConversationRepository {
               status: Value(status),
             ),
           );
-
-      await (_database.update(
-        _database.conversations,
-      )..where((table) => table.id.equals(conversationId))).write(
-        ConversationsCompanion(
-          updatedAt: Value(now),
-          activityAtMicros: Value(activity),
-        ),
-      );
     });
 
     return id;
@@ -114,29 +128,47 @@ class ConversationRepository {
       throw ArgumentError('Title must contain between 1 and 200 characters.');
     }
 
-    final now = DateTime.now().toUtc();
-    final activity = _nextActivityMicros();
+    final updated =
+        await (_database.update(
+          _database.conversations,
+        )..where((table) => table.id.equals(id))).write(
+          ConversationsCompanion(
+            title: Value(cleanTitle),
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
 
-    await (_database.update(
-      _database.conversations,
-    )..where((table) => table.id.equals(id))).write(
-      ConversationsCompanion(
-        title: Value(cleanTitle),
-        updatedAt: Value(now),
-        activityAtMicros: Value(activity),
-      ),
-    );
+    if (updated != 1) {
+      throw StateError('Conversation does not exist.');
+    }
   }
 
-  Future<void> archiveConversation(String id) async {
-    await (_database.update(_database.conversations)
-          ..where((table) => table.id.equals(id)))
-        .write(const ConversationsCompanion(isArchived: Value(true)));
+  Future<void> archiveConversation(String id) {
+    return _setArchived(id, true);
+  }
+
+  Future<void> restoreConversation(String id) {
+    return _setArchived(id, false);
+  }
+
+  Future<void> _setArchived(String id, bool archived) async {
+    final updated =
+        await (_database.update(_database.conversations)
+              ..where((table) => table.id.equals(id)))
+            .write(ConversationsCompanion(isArchived: Value(archived)));
+
+    if (updated != 1) {
+      throw StateError('Conversation does not exist.');
+    }
   }
 
   Future<void> deleteConversation(String id) async {
-    await (_database.delete(
+    final deleted = await (_database.delete(
       _database.conversations,
     )..where((table) => table.id.equals(id))).go();
+
+    if (deleted != 1) {
+      throw StateError('Conversation does not exist.');
+    }
   }
 }
