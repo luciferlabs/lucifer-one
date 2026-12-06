@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() => runApp(const LuciferOneApp());
 
@@ -38,7 +38,13 @@ class _LuciferHomeState extends State<LuciferHome> {
   int selectedIndex = 0;
 
   final sections = [
-    'Home', 'Talk', 'Think', 'Learn', 'Vital', 'Do', 'My Journey'
+    'Home',
+    'Talk',
+    'Think',
+    'Learn',
+    'Vital',
+    'Do',
+    'My Journey',
   ];
 
   final icons = [
@@ -70,8 +76,7 @@ class _LuciferHomeState extends State<LuciferHome> {
               labelType: NavigationRailLabelType.all,
               leading: const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
-                child: Icon(Icons.brightness_5_outlined,
-                    color: gold, size: 30),
+                child: Icon(Icons.brightness_5_outlined, color: gold, size: 30),
               ),
               destinations: List.generate(
                 sections.length,
@@ -89,8 +94,8 @@ class _LuciferHomeState extends State<LuciferHome> {
                   child: selectedIndex == 0
                       ? _homeContent()
                       : selectedIndex == 1
-                          ? const TalkScreen()
-                          : _sectionContent(sections[selectedIndex]),
+                      ? const TalkScreen()
+                      : _sectionContent(sections[selectedIndex]),
                 ),
               ],
             ),
@@ -155,8 +160,10 @@ class _LuciferHomeState extends State<LuciferHome> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 18),
-              const Text('A little more clarity. Every day.',
-                  style: TextStyle(color: muted, fontSize: 15)),
+              const Text(
+                'A little more clarity. Every day.',
+                style: TextStyle(color: muted, fontSize: 15),
+              ),
               const SizedBox(height: 8),
               const Text(
                 'Welcome to Lucifer One.',
@@ -177,20 +184,24 @@ class _LuciferHomeState extends State<LuciferHome> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('MY AI KNOWS ME.',
-                        style: TextStyle(
-                          color: gold,
-                          fontSize: 12,
-                          letterSpacing: 3,
-                          fontWeight: FontWeight.bold,
-                        )),
+                    const Text(
+                      'MY AI KNOWS ME.',
+                      style: TextStyle(
+                        color: gold,
+                        fontSize: 12,
+                        letterSpacing: 3,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     const SizedBox(height: 14),
-                    const Text('An Intelligence for Life.',
-                        style: TextStyle(
-                          color: ink,
-                          fontSize: 29,
-                          fontWeight: FontWeight.w600,
-                        )),
+                    const Text(
+                      'An Intelligence for Life.',
+                      style: TextStyle(
+                        color: ink,
+                        fontSize: 29,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     const Text(
                       'A space to think, learn, reflect and move forward.',
@@ -205,19 +216,23 @@ class _LuciferHomeState extends State<LuciferHome> {
                         backgroundColor: ink,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 22, vertical: 16),
+                          horizontal: 22,
+                          vertical: 16,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 34),
-              const Text('Your spaces',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w600,
-                  )),
+              const Text(
+                'Your spaces',
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 16),
               LayoutBuilder(
                 builder: (context, constraints) {
@@ -230,18 +245,42 @@ class _LuciferHomeState extends State<LuciferHome> {
                     mainAxisSpacing: 14,
                     childAspectRatio: 2.0,
                     children: [
-                      _spaceCard('Talk', 'Conversations that understand',
-                          Icons.forum_outlined, 1),
-                      _spaceCard('Think', 'Explore ideas and decisions',
-                          Icons.psychology_outlined, 2),
-                      _spaceCard('Learn', 'Discover something new',
-                          Icons.menu_book_outlined, 3),
-                      _spaceCard('Vital', 'Your health and wellbeing',
-                          Icons.favorite_border, 4),
-                      _spaceCard('Do', 'Turn intentions into action',
-                          Icons.task_alt, 5),
-                      _spaceCard('My Journey', 'Your goals and milestones',
-                          Icons.auto_stories_outlined, 6),
+                      _spaceCard(
+                        'Talk',
+                        'Conversations that understand',
+                        Icons.forum_outlined,
+                        1,
+                      ),
+                      _spaceCard(
+                        'Think',
+                        'Explore ideas and decisions',
+                        Icons.psychology_outlined,
+                        2,
+                      ),
+                      _spaceCard(
+                        'Learn',
+                        'Discover something new',
+                        Icons.menu_book_outlined,
+                        3,
+                      ),
+                      _spaceCard(
+                        'Vital',
+                        'Your health and wellbeing',
+                        Icons.favorite_border,
+                        4,
+                      ),
+                      _spaceCard(
+                        'Do',
+                        'Turn intentions into action',
+                        Icons.task_alt,
+                        5,
+                      ),
+                      _spaceCard(
+                        'My Journey',
+                        'Your goals and milestones',
+                        Icons.auto_stories_outlined,
+                        6,
+                      ),
                     ],
                   );
                 },
@@ -257,17 +296,19 @@ class _LuciferHomeState extends State<LuciferHome> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.auto_awesome_outlined,
-                        color: gold, size: 27),
+                    Icon(Icons.auto_awesome_outlined, color: gold, size: 27),
                     SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Your journey starts here',
-                              style: TextStyle(
-                                  color: ink,
-                                  fontWeight: FontWeight.w600)),
+                          Text(
+                            'Your journey starts here',
+                            style: TextStyle(
+                              color: ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           SizedBox(height: 5),
                           Text(
                             'A personal intelligence, shaped around what matters to you.',
@@ -286,8 +327,7 @@ class _LuciferHomeState extends State<LuciferHome> {
     );
   }
 
-  Widget _spaceCard(
-      String title, String subtitle, IconData icon, int index) {
+  Widget _spaceCard(String title, String subtitle, IconData icon, int index) {
     return InkWell(
       borderRadius: BorderRadius.circular(16),
       onTap: () => navigate(index),
@@ -304,13 +344,21 @@ class _LuciferHomeState extends State<LuciferHome> {
           children: [
             Icon(icon, color: gold, size: 25),
             const SizedBox(height: 10),
-            Text(title, style: const TextStyle(
-                color: ink, fontWeight: FontWeight.w600, fontSize: 15)),
+            Text(
+              title,
+              style: const TextStyle(
+                color: ink,
+                fontWeight: FontWeight.w600,
+                fontSize: 15,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: muted, fontSize: 11)),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: muted, fontSize: 11),
+            ),
           ],
         ),
       ),
@@ -324,11 +372,19 @@ class _LuciferHomeState extends State<LuciferHome> {
         children: [
           Icon(icons[selectedIndex], color: gold, size: 48),
           const SizedBox(height: 18),
-          Text(section, style: const TextStyle(
-              color: ink, fontSize: 28, fontWeight: FontWeight.w600)),
+          Text(
+            section,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 28,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 8),
-          const Text('This space is being prepared.',
-              style: TextStyle(color: muted, fontSize: 15)),
+          const Text(
+            'This space is being prepared.',
+            style: TextStyle(color: muted, fontSize: 15),
+          ),
           const SizedBox(height: 20),
           OutlinedButton(
             onPressed: () => navigate(0),
@@ -390,7 +446,9 @@ class _TalkScreenState extends State<TalkScreen> {
               : ListView.builder(
                   controller: scrollController,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 28),
+                    horizontal: 24,
+                    vertical: 28,
+                  ),
                   itemCount: messages.length,
                   itemBuilder: (context, index) {
                     final message = messages[index];
@@ -422,8 +480,11 @@ class _TalkScreenState extends State<TalkScreen> {
                   color: const Color(0xFFF0E9DC),
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: const Icon(Icons.brightness_5_outlined,
-                    color: gold, size: 34),
+                child: const Icon(
+                  Icons.brightness_5_outlined,
+                  color: gold,
+                  size: 34,
+                ),
               ),
               const SizedBox(height: 25),
               const Text(
@@ -484,9 +545,10 @@ class _TalkScreenState extends State<TalkScreen> {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: line),
         ),
-        child: Text(text,
-            style: const TextStyle(
-                color: ink, fontSize: 15, height: 1.5)),
+        child: Text(
+          text,
+          style: const TextStyle(color: ink, fontSize: 15, height: 1.5),
+        ),
       ),
     );
   }
@@ -520,7 +582,9 @@ class _TalkScreenState extends State<TalkScreen> {
                         filled: true,
                         fillColor: cream,
                         contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 16),
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(18),
                           borderSide: BorderSide.none,
