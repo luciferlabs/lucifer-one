@@ -1,6 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() => runApp(const LuciferOneApp());
+import 'core/database/app_database.dart';
+import 'core/database/conversation_repository.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  final database = AppDatabase();
+  final repository = ConversationRepository(database);
+
+  runApp(LuciferOneApp(repository: repository));
+}
 
 const ink = Color(0xFF292820);
 const muted = Color(0xFF817E73);
@@ -9,7 +19,9 @@ const gold = Color(0xFFB18B55);
 const line = Color(0xFFECEAE3);
 
 class LuciferOneApp extends StatelessWidget {
-  const LuciferOneApp({super.key});
+  const LuciferOneApp({super.key, required this.repository});
+
+  final ConversationRepository repository;
 
   @override
   Widget build(BuildContext context) {
@@ -22,13 +34,15 @@ class LuciferOneApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: gold),
         fontFamily: 'Arial',
       ),
-      home: const LuciferHome(),
+      home: LuciferHome(repository: repository),
     );
   }
 }
 
 class LuciferHome extends StatefulWidget {
-  const LuciferHome({super.key});
+  const LuciferHome({super.key, required this.repository});
+
+  final ConversationRepository repository;
 
   @override
   State<LuciferHome> createState() => _LuciferHomeState();
@@ -94,7 +108,7 @@ class _LuciferHomeState extends State<LuciferHome> {
                   child: selectedIndex == 0
                       ? _homeContent()
                       : selectedIndex == 1
-                      ? const TalkScreen()
+                      ? TalkScreen(repository: widget.repository)
                       : _sectionContent(sections[selectedIndex]),
                 ),
               ],
@@ -397,7 +411,9 @@ class _LuciferHomeState extends State<LuciferHome> {
 }
 
 class TalkScreen extends StatefulWidget {
-  const TalkScreen({super.key});
+  const TalkScreen({super.key, required this.repository});
+
+  final ConversationRepository repository;
 
   @override
   State<TalkScreen> createState() => _TalkScreenState();
@@ -409,15 +425,97 @@ class _TalkScreenState extends State<TalkScreen> {
 
   final List<Map<String, String>> messages = [];
 
-  void sendMessage() {
+  String? _activeConversationId;
+  bool _isLoading = true;
+  bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLatestConversation();
+  }
+
+  Future<void> _loadLatestConversation() async {
+    try {
+      final conversations = await widget.repository.getConversations();
+
+      if (conversations.isNotEmpty) {
+        final latest = conversations.first;
+        final savedMessages = await widget.repository.getMessages(latest.id);
+
+        if (!mounted) return;
+
+        setState(() {
+          _activeConversationId = latest.id;
+          messages.addAll(
+            savedMessages.map(
+              (message) => {'role': message.role, 'text': message.content},
+            ),
+          );
+          _isLoading = false;
+        });
+
+        _scrollToBottom();
+        return;
+      }
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not load your saved conversations.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> sendMessage() async {
     final text = controller.text.trim();
-    if (text.isEmpty) return;
 
-    setState(() {
-      messages.add({'role': 'user', 'text': text});
+    if (text.isEmpty || _isSending || _isLoading) return;
+
+    setState(() => _isSending = true);
+
+    try {
+      var conversationId = _activeConversationId;
+
+      conversationId ??= await widget.repository.createConversation();
+
+      await widget.repository.saveMessage(
+        conversationId: conversationId,
+        role: 'user',
+        content: text,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _activeConversationId = conversationId;
+        messages.add({'role': 'user', 'text': text});
+        _isSending = false;
+      });
+
       controller.clear();
-    });
+      _scrollToBottom();
+    } catch (error) {
+      if (!mounted) return;
 
+      setState(() => _isSending = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Your message could not be saved. Please try again.'),
+        ),
+      );
+    }
+  }
+
+  void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (scrollController.hasClients) {
         scrollController.animateTo(
@@ -441,7 +539,9 @@ class _TalkScreenState extends State<TalkScreen> {
     return Column(
       children: [
         Expanded(
-          child: messages.isEmpty
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : messages.isEmpty
               ? _welcome()
               : ListView.builder(
                   controller: scrollController,
@@ -526,10 +626,12 @@ class _TalkScreenState extends State<TalkScreen> {
       backgroundColor: Colors.white,
       side: const BorderSide(color: line),
       labelStyle: const TextStyle(color: ink, fontSize: 12),
-      onPressed: () {
-        controller.text = text;
-        sendMessage();
-      },
+      onPressed: _isSending
+          ? null
+          : () {
+              controller.text = text;
+              sendMessage();
+            },
     );
   }
 
@@ -594,7 +696,7 @@ class _TalkScreenState extends State<TalkScreen> {
                   ),
                   const SizedBox(width: 10),
                   IconButton.filled(
-                    onPressed: sendMessage,
+                    onPressed: _isSending || _isLoading ? null : sendMessage,
                     icon: const Icon(Icons.arrow_upward),
                     style: IconButton.styleFrom(
                       backgroundColor: ink,
@@ -606,9 +708,11 @@ class _TalkScreenState extends State<TalkScreen> {
                 ],
               ),
               const SizedBox(height: 9),
-              const Text(
-                'Local prototype · AI connection not yet enabled',
-                style: TextStyle(color: muted, fontSize: 11),
+              Text(
+                _isSending
+                    ? 'Saving your message...'
+                    : 'Saved locally · AI connection not yet enabled',
+                style: const TextStyle(color: muted, fontSize: 11),
               ),
             ],
           ),
